@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>轻量级在线图片裁剪工具</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Cropper.js CSS -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
+    <style>
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1f2937;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4b5563;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6b7280;
+        }
+        /* 隐藏文件输入框 */
+        input[type="file"] {
+            display: none;
+        }
+        /* 确保 cropper 容器正确显示 */
+        #editor-area {
+            height: calc(100vh - 4rem); /* 减去顶部导航栏高度 */
+        }
+        .cropper-bg {
+            background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQAQMAAAAlPW0iAAAAA3NCSVQICAjb4U/gAAAABlBMVEXMzMz////TjRV2AAAACXBIWXMAAArrAAAK6wGCiq1PIAAAAFZZRef/AAAAFlJREFUCB1jYMACXBgQxIICGNgYWAAAAiAAmW96zO8AAAAASUVORK5CYII=');
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 h-screen flex flex-col overflow-hidden font-sans">
+
+    <!-- 顶部导航栏 -->
+    <header class="h-16 bg-gray-800 border-b border-gray-700 flex items-center justify-between px-6 shrink-0 z-10">
+        <div class="flex items-center gap-3">
+            <div class="bg-blue-600 p-2 rounded-lg text-white">
+                <i class="fa-solid fa-crop-simple"></i>
+            </div>
+            <h1 class="text-xl font-bold tracking-wide">云端裁图 <span class="text-sm font-normal text-gray-400 ml-2">Web Cropper</span></h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <label class="cursor-pointer bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-md transition-colors text-sm flex items-center gap-2">
+                <i class="fa-solid fa-image"></i> 打开新图片
+                <input type="file" id="file-upload" accept="image/png, image/jpeg, image/webp, image/gif">
+            </label>
+            <button id="download-btn" class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2 rounded-md transition-colors text-sm font-medium flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                <i class="fa-solid fa-download"></i> 导出图片
+            </button>
+        </div>
+    </header>
+
+    <!-- 主体内容区 -->
+    <div class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+        
+        <!-- 左侧/顶部 控制面板 -->
+        <aside class="w-full md:w-80 bg-gray-800 border-r border-gray-700 flex flex-col shrink-0 overflow-y-auto z-10">
+            <div class="p-6 space-y-8">
+                
+                <!-- 预设比例 -->
+                <div>
+                    <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-border-all"></i> 裁剪比例
+                    </h3>
+                    <div class="grid grid-cols-2 gap-3" id="ratio-buttons">
+                        <button data-ratio="NaN" class="ratio-btn bg-blue-600 text-white py-2 px-3 rounded text-sm font-medium transition-colors border border-transparent flex flex-col items-center justify-center gap-1">
+                            <i class="fa-solid fa-expand text-lg"></i>
+                            <span>自由裁剪</span>
+                        </button>
+                        <button data-ratio="1" class="ratio-btn bg-gray-700 text-gray-300 hover:bg-gray-600 py-2 px-3 rounded text-sm font-medium transition-colors border border-gray-600 flex flex-col items-center justify-center gap-1">
+                            <div class="w-4 h-4 border-2 border-current rounded-sm"></div>
+                            <span>1 : 1 (正方形)</span>
+                        </button>
+                        <button data-ratio="1.7777777777777777" class="ratio-btn bg-gray-700 text-gray-300 hover:bg-gray-600 py-2 px-3 rounded text-sm font-medium transition-colors border border-gray-600 flex flex-col items-center justify-center gap-1">
+                            <div class="w-6 h-3 border-2 border-current rounded-sm"></div>
+                            <span>16 : 9 (横屏)</span>
+                        </button>
+                        <button data-ratio="0.5625" class="ratio-btn bg-gray-700 text-gray-300 hover:bg-gray-600 py-2 px-3 rounded text-sm font-medium transition-colors border border-gray-600 flex flex-col items-center justify-center gap-1">
+                            <div class="w-3 h-6 border-2 border-current rounded-sm"></div>
+                            <span>9 : 16 (竖屏/手机)</span>
+                        </button>
+                        <button data-ratio="1.3333333333333333" class="ratio-btn bg-gray-700 text-gray-300 hover:bg-gray-600 py-2 px-3 rounded text-sm font-medium transition-colors border border-gray-600 flex flex-col items-center justify-center gap-1">
+                            <div class="w-5 h-4 border-2 border-current rounded-sm"></div>
+                            <span>4 : 3 (标准)</span>
+                        </button>
+                        <button data-ratio="0.75" class="ratio-btn bg-gray-700 text-gray-300 hover:bg-gray-600 py-2 px-3 rounded text-sm font-medium transition-colors border border-gray-600 flex flex-col items-center justify-center gap-1">
+                            <div class="w-4 h-5 border-2 border-current rounded-sm"></div>
+                            <span>3 : 4 (照片)</span>
+                        </button>
+                        <button data-ratio="1.5" class="ratio-btn bg-gray-700 text-gray-300 hover:bg-gray-600 py-2 px-3 rounded text-sm font-medium transition-colors border border-gray-600 flex flex-col items-center justify-center gap-1">
+                            <div class="w-5 h-3 border-2 border-current rounded-sm"></div>
+                            <span>3 : 2 (相机)</span>
+                        </button>
+                        <button data-ratio="0.6666666666666666" class="ratio-btn bg-gray-700 text-gray-300 hover:bg-gray-600 py-2 px-3 rounded text-sm font-medium transition-colors border border-gray-600 flex flex-col items-center justify-center gap-1">
+                            <div class="w-3 h-5 border-2 border-current rounded-sm"></div>
+                            <span>2 : 3 (人像)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 图像调整 -->
+                <div>
+                    <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders"></i> 图像调整
+                    </h3>
+                    <div class="space-y-4">
+                        <div class="flex items-center gap-2">
+                            <button id="btn-zoom-in" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-200 py-2 rounded transition-colors text-sm" title="放大">
+                                <i class="fa-solid fa-magnifying-glass-plus"></i>
+                            </button>
+                            <button id="btn-zoom-out" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-200 py-2 rounded transition-colors text-sm" title="缩小">
+                                <i class="fa-solid fa-magnifying-glass-minus"></i>
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button id="btn-rotate-left" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-200 py-2 rounded transition-colors text-sm" title="向左旋转">
+                                <i class="fa-solid fa-rotate-left"></i>
+                            </button>
+                            <button id="btn-rotate-right" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-200 py-2 rounded transition-colors text-sm" title="向右旋转">
+                                <i class="fa-solid fa-rotate-right"></i>
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button id="btn-flip-h" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-200 py-2 rounded transition-colors text-sm" title="水平翻转">
+                                <i class="fa-solid fa-arrows-left-right"></i>
+                            </button>
+                            <button id="btn-flip-v" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-200 py-2 rounded transition-colors text-sm" title="垂直翻转">
+                                <i class="fa-solid fa-arrows-up-down"></i>
+                            </button>
+                        </div>
+                        <button id="btn-reset" class="w-full bg-red-900/50 hover:bg-red-800 text-red-200 py-2 rounded transition-colors text-sm border border-red-800/50 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-rotate-right"></i> 重置所有更改
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 右侧 工作区 -->
+        <main class="flex-1 relative bg-gray-950 cropper-bg flex items-center justify-center p-4">
+            
+            <!-- 初始空状态 -->
+            <div id="empty-state" class="absolute inset-4 flex flex-col items-center justify-center border-2 border-dashed border-gray-700 rounded-2xl bg-gray-900/80 backdrop-blur-sm z-20 transition-all hover:border-blue-500 hover:bg-gray-800/80 cursor-pointer" onclick="document.getElementById('file-upload').click()">
+                <div class="bg-gray-800 p-6 rounded-full mb-4 shadow-lg text-blue-500">
+                    <i class="fa-solid fa-cloud-arrow-up text-5xl"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-200 mb-2">点击或拖拽图片到此处</h2>
+                <p class="text-gray-400">支持 JPG, PNG, WebP 格式图片</p>
+                <div class="mt-8 flex gap-4 text-sm text-gray-500">
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-check text-green-500"></i> 本地处理</span>
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-check text-green-500"></i> 无需上传</span>
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-check text-green-500"></i> 保护隐私</span>
+                </div>
+            </div>
+
+            <!-- 裁剪区域 -->
+            <div id="editor-area" class="w-full h-full hidden flex items-center justify-center">
+                <img id="image-workspace" src="" alt="Picture" class="max-w-full max-h-full">
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Cropper.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            let cropper = null;
+            let currentFileName = 'cropped_image';
+            
+            const imageWorkspace = document.getElementById('image-workspace');
+            const fileUpload = document.getElementById('file-upload');
+            const emptyState = document.getElementById('empty-state');
+            const editorArea = document.getElementById('editor-area');
+            const downloadBtn = document.getElementById('download-btn');
+            
+            // 翻转状态记录
+            let scaleX = 1;
+            let scaleY = 1;
+
+            // 初始化或重置 Cropper
+            function initCropper(imgSrc) {
+                if (cropper) {
+                    cropper.replace(imgSrc);
+                } else {
+                    imageWorkspace.src = imgSrc;
+                    cropper = new Cropper(imageWorkspace, {
+                        viewMode: 2, // 限制裁剪框不能超出画布
+                        dragMode: 'move', // 默认拖动图片
+                        aspectRatio: NaN, // 默认自由比例
+                        autoCropArea: 0.9,
+                        restore: false,
+                        guides: true,
+                        center: true,
+                        highlight: false,
+                        cropBoxMovable: true,
+                        cropBoxResizable: true,
+                        toggleDragModeOnDblclick: true,
+                    });
+                }
+                
+                // 重置翻转状态
+                scaleX = 1;
+                scaleY = 1;
+                
+                // 切换UI显示
+                emptyState.classList.add('hidden');
+                editorArea.classList.remove('hidden');
+                downloadBtn.disabled = false;
+            }
+
+            // 处理文件上传
+            fileUpload.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    // 获取原文件名(去掉后缀)
+                    currentFileName = file.name.replace(/\.[^/.]+$/, "");
+                    
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        initCropper(e.target.result);
+                    };
+                    reader.readAsDataURL(file);
+                }
+                // 清空 input value 允许重复选择同一文件
+                e.target.value = '';
+            });
+
+            // 拖拽上传支持
+            const dropZone = document.querySelector('main');
+            
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                emptyState.classList.add('border-blue-500', 'bg-gray-800/90');
+            });
+            
+            dropZone.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                emptyState.classList.remove('border-blue-500', 'bg-gray-800/90');
+            });
+            
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                emptyState.classList.remove('border-blue-500', 'bg-gray-800/90');
+                
+                if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    const file = e.dataTransfer.files[0];
+                    if (file.type.startsWith('image/')) {
+                        currentFileName = file.name.replace(/\.[^/.]+$/, "");
+                        const reader = new FileReader();
+                        reader.onload = (evt) => {
+                            initCropper(evt.target.result);
+                        };
+                        reader.readAsDataURL(file);
+                    } else {
+                        alert("请上传图片文件！");
+                    }
+                }
+            });
+
+            // --- 控制面板事件 ---
+            
+            // 比例切换
+            const ratioButtons = document.querySelectorAll('.ratio-btn');
+            ratioButtons.forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    if (!cropper) return;
+                    
+                    const ratio = parseFloat(e.currentTarget.dataset.ratio);
+                    cropper.setAspectRatio(isNaN(ratio) ? NaN : ratio);
+                    
+                    // --- 新增：让裁剪框默认居中铺满图片 ---
+                    const canvasData = cropper.getCanvasData();
+                    
+                    if (isNaN(ratio)) {
+                        // 自由比例时，直接铺满图片
+                        cropper.setCropBoxData({
+                            left: canvasData.left,
+                            top: canvasData.top,
+                            width: canvasData.width,
+                            height: canvasData.height
+                        });
+                    } else {
+                        // 预设比例时，计算在不超出图片情况下的最大尺寸并居中
+                        let newWidth = canvasData.width;
+                        let newHeight = newWidth / ratio;
+                        
+                        if (newHeight > canvasData.height) {
+                            newHeight = canvasData.height;
+                            newWidth = newHeight * ratio;
+                        }
+                        
+                        cropper.setCropBoxData({
+                            left: canvasData.left + (canvasData.width - newWidth) / 2,
+                            top: canvasData.top + (canvasData.height - newHeight) / 2,
+                            width: newWidth,
+                            height: newHeight
+                        });
+                    }
+                    // ------------------------------------
+
+                    // 更新按钮UI状态
+                    ratioButtons.forEach(b => {
+                        b.classList.remove('bg-blue-600', 'text-white', 'border-transparent');
+                        b.classList.add('bg-gray-700', 'text-gray-300', 'border-gray-600');
+                    });
+                    
+                    e.currentTarget.classList.remove('bg-gray-700', 'text-gray-300', 'border-gray-600');
+                    e.currentTarget.classList.add('bg-blue-600', 'text-white', 'border-transparent');
+                });
+            });
+
+            // 图像调整按钮
+            document.getElementById('btn-zoom-in').addEventListener('click', () => {
+                if (cropper) cropper.zoom(0.1);
+            });
+            document.getElementById('btn-zoom-out').addEventListener('click', () => {
+                if (cropper) cropper.zoom(-0.1);
+            });
+            document.getElementById('btn-rotate-left').addEventListener('click', () => {
+                if (cropper) cropper.rotate(-90);
+            });
+            document.getElementById('btn-rotate-right').addEventListener('click', () => {
+                if (cropper) cropper.rotate(90);
+            });
+            document.getElementById('btn-flip-h').addEventListener('click', () => {
+                if (cropper) {
+                    scaleX = scaleX === 1 ? -1 : 1;
+                    cropper.scaleX(scaleX);
+                }
+            });
+            document.getElementById('btn-flip-v').addEventListener('click', () => {
+                if (cropper) {
+                    scaleY = scaleY === 1 ? -1 : 1;
+                    cropper.scaleY(scaleY);
+                }
+            });
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                if (cropper) {
+                    cropper.reset();
+                    scaleX = 1;
+                    scaleY = 1;
+                    
+                    // 重置比例按钮到“自由裁剪”
+                    document.querySelector('[data-ratio="NaN"]').click();
+                }
+            });
+
+            // 导出下载
+            downloadBtn.addEventListener('click', () => {
+                if (!cropper) return;
+                
+                // 获取裁剪后的画布
+                const canvas = cropper.getCroppedCanvas({
+                    imageSmoothingEnabled: true,
+                    imageSmoothingQuality: 'high',
+                });
+                
+                // 转换为 Blob 并下载
+                canvas.toBlob((blob) => {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${currentFileName}_cropped.png`; // 默认保存为PNG保持高质量
+                    document.body.appendChild(a);
+                    a.click();
+                    
+                    // 清理
+                    setTimeout(() => {
+                        document.body.removeChild(a);
+                        URL.revokeObjectURL(url);
+                    }, 0);
+                }, 'image/png');
+            });
+        });
+    </script>
+</body>
+</html>
